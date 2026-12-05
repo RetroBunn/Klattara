@@ -2,7 +2,7 @@
 
 Klattara is a text-to-speech synthesizer for American English. It is built in the tradition of Dennis Klatt's formant synthesizers, the research behind DECtalk. It does not play back recordings of a human voice. Instead it computes every sound from a model of the vocal tract, so the voice stays clear and steady at very high speaking rates. That makes it a good fit for screen reader users who listen fast.
 
-It ships as an add-on for the NVDA screen reader, as a Windows library (klattara.dll) with a plain C interface that other programs can use, and as KlattPad, a small program for typing text and hearing it spoken.
+It ships as an add-on for the NVDA screen reader, as a Windows library (klattara.dll) with a plain C interface that other programs can use, and as KlattPad, a small program for typing text and hearing it spoken, which also runs in a web browser. It is also a system voice for VoiceOver on macOS 13 and later and on iPhone and iPad with iOS 16 and later, a text-to-speech engine for TalkBack and other apps on Android 2.2 and later, and a command and Speech Dispatcher module for Orca on Linux and FreeBSD. Each of these has a README in its folder under src/plat.
 
 ## Features
 
@@ -31,7 +31,7 @@ It ships as an add-on for the NVDA screen reader, as a Windows library (klattara
 
 The add-on needs NVDA 2025.1 or later, on Windows 10 or later. It works in both 32-bit NVDA, as NVDA was before 2026, and 64-bit NVDA.
 
-1. Download klattara-1.0.nvda-addon.
+1. Download klattara-1.9.5.nvda-addon.
 2. Open the file while NVDA is running, and confirm that you want to install it.
 3. Restart NVDA when it asks.
 4. Press NVDA+Control+S to open the synthesizer list, choose Klattara, and press Enter.
@@ -41,8 +41,8 @@ The add-on needs NVDA 2025.1 or later, on Windows 10 or later. It works in both 
 You find these in NVDA's Voice settings, opened with NVDA+Control+V.
 
 1. Voice: Standard Steve, the default, Breezy Brittany, Giant Gary, Delicate David or Tiny Taylor. Each voice's pitch, inflection and voice quality are stored with it, so choosing a voice sets those sliders to that voice's values. A change you make to them lasts until you choose another voice. Saved values have the last word on loading, as with pitch.
-2. Rate: 15 is the normal rate, about 190 words per minute. 41 or 42 is about 430 words per minute, the fastest rate where Klattara has tested clearest so far. The slider goes up to about 950 words per minute, so there is no separate rate boost. For an exact rate, open NVDA Settings, then the Klattara category, and set "Speech rate in words per minute": 190 is the normal rate, 38 the slowest and 1796 the fastest the engine takes. The rate is the engine's measured table, not words per minute divided by 190, so 380 is 1.87 times normal and 1600 is 7.17 times normal. Moving the rate slider switches the exact rate off again.
-3. Pitch: 14 is Steve's own pitch, 110 Hz, 33 is Brittany's, 210 Hz, 7 is Gary's, 78 Hz, 19 is David's, 138 Hz, and 45 is Taylor's, 270 Hz. For an exact pitch, open NVDA Settings, then the Klattara category, and set "Base pitch in hertz": the engine takes 40 to 550 Hz. Moving the pitch slider switches the exact pitch off again. The hertz value follows the voice while the exact pitch is off, so turning it on starts at the voice's own pitch.
+2. Rate: 15 is the normal rate, about 190 words per minute. 41 or 42 is about 460 to 470 words per minute, the fastest rate where Klattara has tested clearest so far. The slider goes up to about 1090 words per minute, so there is no separate rate boost. For an exact rate, open NVDA Settings, then the Klattara category, check "Use speech rate in words per minute", and set "Speech rate in words per minute": 190 is the normal rate, 30 the slowest and 1920 the fastest the engine takes. The rate is the engine's measured table, not words per minute divided by 190, so 380 is 1.87 times normal and 1600 is 7.17 times normal. Moving the rate slider switches the exact rate off again.
+3. Pitch: 14 is Steve's own pitch, 110 Hz, 33 is Brittany's, 210 Hz, 7 is Gary's, 78 Hz, 19 is David's, 138 Hz, and 45 is Taylor's, 270 Hz. For an exact pitch, open NVDA Settings, then the Klattara category, check "Use base pitch in hertz", and set "Base pitch in hertz": the engine takes 40 to 550 Hz. Moving the pitch slider switches the exact pitch off again. The hertz value follows the voice while the exact pitch is off, so turning it on starts at the voice's own pitch.
 4. Inflection: 40, normal pitch movement, is Steve's and Brittany's, 34 is Gary's, 32 is David's and 46 is Taylor's. Set it to 0 for a monotone.
 5. Expand abbreviations: checked by default. When checked, "Dr." is read "doctor" and "Calif." is read "California". When unchecked, abbreviations are read as written: spelled out when they have no vowel, and sounded out when they do.
 6. Phrase prediction: unchecked by default, as most screen reader users prefer. When checked, a long sentence without commas is broken into phrases where a reader would break it, such as before "which" or "toward": the pitch falls a little and starts afresh, with no pause. It can make long sentences in documents easier to follow.
@@ -55,13 +55,16 @@ You find these in NVDA's Voice settings, opened with NVDA+Control+V.
 13. Female vocal tract: when checked, the voice uses the female model of the vocal tract, with its higher formants, whatever voice is chosen. Brittany and Taylor use it.
 14. Baseline fall, hat rise, stress rise and quickness: how the voice moves its pitch through a phrase, DECtalk's bf, hr, sr and qu. Steve is at 18, 18, 32 and 40; Brittany at 12, 16, 36 and 58; Gary at 10, 22, 26 and 14; David at 8, 14, 20 and 6; Taylor at 5, 20, 42 and 72.
 15. Lax breathiness: breath that comes up and softens the voice only at the ends of sentences and just before voiceless sounds, DECtalk's lx. Brittany is at 65, Gary at 8, David at 70 and Taylor at 30.
-16. Sample rate: the rate the synthesizer runs at, chosen from twenty rates in Hz, from 8000 to 96000. 22050 is the default. Higher rates carry more of the hiss of S and F, lower ones sound duller. At 8000 Hz the engine widens the highest formants so loud vowels stay off the rail, and the fricatives are brought down into the band, so S keeps its hiss. The hiss and breathiness are kept at the same level at every rate, so full breathiness doesn't clip at 8000, and the noise scaling never boosts above 22050, so it doesn't clip at 96000 either. All twenty rates from 8000 to 96000 are covered.
+16. Richness: the open quotient from the other end, so moving one moves the other. More is thinner and buzzier, and less is fuller. Steve is at 50, Brittany at 36, Gary at 43, David at 29 and Taylor at 46.
+17. Voicing level, frication level, aspiration level and nasal level: how loud each kind of sound is, as a percentage of normal, from 0 to 200. Every voice is at 100. Voice commands, below, says which sounds each one covers, under `vvl`, `fvl`, `avl` and `nvl`.
+18. F4, F5 and F6 in hertz, and their bandwidths: the upper formants, which stay put from sound to sound and give a voice much of its character. 0 is automatic: the engine's own value, which follows head size and the vocal tract. Gary and David start with their own F4 and F5 and those two bandwidths, and Gary with his own F6 as well. Everything else starts at 0.
+19. Sample rate: the rate the synthesizer runs at, chosen from twenty rates in Hz, from 8000 to 96000. 22050 is the default. Higher rates carry more of the hiss of S and F, lower ones sound duller. At 8000 Hz the engine widens the highest formants so loud vowels stay off the rail, and the fricatives are brought down into the band, so S keeps its hiss. The hiss and breathiness are kept at the same level at every rate, so full breathiness doesn't clip at 8000, and the noise scaling never boosts above 22050, so it doesn't clip at 96000 either. All twenty rates from 8000 to 96000 are covered.
 
 ## KlattPad
 
 KlattPad is a window for typing text and hearing Klattara speak it. It is a plain Windows program, klattpad.exe, that needs nothing else installed, and it is built from standard Windows controls so that screen readers can read all of it.
 
-KlattPad also runs in any web browser, on a Mac, Linux, a Chromebook or a phone: see src/plat/web. It has the same controls, plus a choice of sampling rate.
+KlattPad also runs in any web browser, on a Mac, Linux, a Chromebook or a phone: see src/plat/web. It has every setting the NVDA add-on has, such as the rate in words per minute, the base pitch in hertz, each voice's own `[:cv]` settings and all twenty sampling rates, where the Windows program has the voice, rate and volume.
 
 The window has a multi-line edit field on the left. On the right, from top to bottom, are the Voice box and the Rate and Volume sliders, and along the bottom are the Play, Pause and Stop buttons. The Rate slider works as the NVDA add-on's does, with 15 as normal, and the Volume slider starts at full.
 
@@ -87,7 +90,7 @@ On 32-bit Windows, the functions and the audio callback use the C calling conven
 
 ### The C interface
 
-- `klattara_version()` returns the library version, such as "1.0.0".
+- `klattara_version()` returns the library version, such as "1.9.7".
 - `klattara_create(sample_rate)` makes an engine at 8000 to 96000 Hz; 22050 is recommended. It returns NULL if the rate is out of range.
 - `klattara_destroy(engine)` frees an engine.
 - `klattara_voice_count()` returns how many voices there are. They are numbered from 0, and the first is the default.
@@ -268,7 +271,7 @@ To build the NVDA add-on, you also need the 32-bit target above, and both 64-bit
     git clone --depth 1 https://github.com/nvaccess/nvda nvda
     python src/plat/nvda/build.py
 
-That builds both DLLs, tests the driver on each, and writes dist/klattara-1.0.nvda-addon, which carries both. KlattPad needs nothing more than `cargo build --release`, which writes target/release/klattpad.exe. To test the 32-bit DLL on the code of 32-bit NVDA rather than current NVDA, also clone its last release; the tests use it if it's there:
+That builds both DLLs, tests the driver on each, and writes dist/klattara-1.9.5.nvda-addon, which carries both. The version in its name comes from src/plat/nvda/addon/manifest.ini. KlattPad needs nothing more than `cargo build --release`, which writes target/release/klattpad.exe. To test the 32-bit DLL on the code of 32-bit NVDA rather than current NVDA, also clone its last release; the tests use it if it's there:
 
     git clone --depth 1 --branch release-2025.1 https://github.com/nvaccess/nvda nvda-release-2025.1
 
@@ -285,6 +288,8 @@ To try the voice without NVDA, the say example writes a WAV file and prints the 
 Run the unit tests with `cargo test --release`. They check the signal processing, durations, text reading and the C interface. Add `--target i686-pc-windows-msvc` to run them in 32-bit.
 
 src/plat/klattpad/test_klattpad.py tests KlattPad itself: the real program, through its real window, on a hidden desktop so that it doesn't take the focus. Playing is tested at volume 0, so it makes no sound. Its first lines say how to run it.
+
+src/plat/nvda/test_cv_mechanism.py checks that the voice settings the NVDA add-on sends make each voice sound exactly as it does on its own. It reads them from the driver and runs on the library that `cargo build --release` writes, so it needs neither NVDA nor its source.
 
 The tools in src/tools measure how clear the voice is, using a speech recognizer as a stand-in for a listener. They need a Python environment in .venv with faster-whisper and numpy installed. They test the default voice, or the one named by the KLATTARA_VOICE environment variable. The scores show whether sounds stay distinct, but not whether a voice sounds good: a recognizer always prefers a brighter voice to a breathier one, so voice quality is judged by ear.
 
@@ -310,7 +315,11 @@ The tools in src/tools measure how clear the voice is, using a speech recognizer
 - src/plat/windows: klattara.dll and its C header.
 - src/plat/klattpad: KlattPad and its tests.
 - src/plat/web: KlattPad on the web, with the engine as WebAssembly.
+- src/plat/macos: the voices for VoiceOver on macOS, as an app and a speech extension in Swift, over the engine as a static library.
 - src/plat/ios: the voices for VoiceOver on iPhone and iPad, from the Mac version's sources.
+- src/plat/android: the Android text-to-speech engine: the app in Java, a bridge in C, and the engine as a static library.
+- src/plat/linux: the klattara command and its Speech Dispatcher module, for Linux and FreeBSD.
+- src/plat/shared: Rust code that the Mac, Android, Linux and web versions include: each voice's own settings, and pronunciation dictionaries that people make themselves.
 - src/plat/nvda: the NVDA add-on, its build script and its tests.
 - src/data: the pronouncing dictionary, the hand-written additions to it, the letter-to-sound model and the homograph table.
 - src/tools: Python tools for measuring clarity and for rebuilding the data.

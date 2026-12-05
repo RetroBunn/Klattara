@@ -5,7 +5,8 @@ use engine::{Gender, Voice};
 
 // The engine's own constants for rc and sm (commands.rs): rc runs the open
 // quotient from the least rich to the most rich, and sm the tilt from none to
-// the smoothest. The tests below check them against [:cv] itself.
+// the smoothest. The tests in src/plat/macos/rust/src/lib.rs check them
+// against [:cv] itself.
 const LEAST_RICH_OPEN_QUOTIENT: f64 = 0.9;
 const MOST_RICH_OPEN_QUOTIENT: f64 = 0.2;
 const SMOOTHEST_TILT: f64 = 25.0;

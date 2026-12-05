@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "klattara"
-version = "1.0.0"
+version = "1.9.7"
 
 [[package]]
 name = "klattara-android"
-version = "1.0.0"
+version = "1.9.7"
 dependencies = [
  "klattara",
 ]
@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "klattara-macos"
-version = "1.0.0"
+version = "1.9.7"
 dependencies = [
  "klattara",
 ]
@@ -36,14 +36,14 @@ dependencies = [
 
 [[package]]
 name = "klattara-windows"
-version = "1.0.0"
+version = "1.9.7"
 dependencies = [
  "klattara",
 ]
 
 [[package]]
 name = "klattpad"
-version = "1.0.0"
+version = "1.9.7"
 dependencies = [
  "klattara",
  "windows-sys",

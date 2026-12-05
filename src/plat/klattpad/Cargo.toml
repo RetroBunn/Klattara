@@ -1,6 +1,6 @@
 [package]
 name = "klattpad"
-version = "1.0.0"
+version = "1.9.7"
 edition = "2024"
 license = "MIT"
 description = "A small window for typing text and hearing Klattara speak it"

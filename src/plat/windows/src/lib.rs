@@ -48,13 +48,13 @@ fn guard<T>(fallback: T, body: impl FnOnce() -> T) -> T {
     catch_unwind(AssertUnwindSafe(body)).unwrap_or(fallback)
 }
 
-/// The library version from Cargo.toml, such as "1.0.0", ending in a null.
+/// The library version from Cargo.toml, such as "1.9.7", ending in a null.
 const VERSION: &CStr = match CStr::from_bytes_with_nul(concat!(env!("CARGO_PKG_VERSION"), "\0").as_bytes()) {
     Ok(version) => version,
     Err(_) => panic!("the version contains a null"),
 };
 
-/// The library version, as a constant string such as "1.0.0".
+/// The library version, as a constant string such as "1.9.7".
 #[unsafe(no_mangle)]
 pub extern "C" fn klattara_version() -> *const c_char {
     VERSION.as_ptr()
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn reports_its_version() {
         let version = unsafe { CStr::from_ptr(klattara_version()) };
-        assert_eq!(version.to_str(), Ok("1.0.0"));
+        assert_eq!(version.to_str(), Ok(env!("CARGO_PKG_VERSION")));
     }
 
     #[test]

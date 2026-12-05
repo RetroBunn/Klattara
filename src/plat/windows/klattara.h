@@ -48,7 +48,7 @@ typedef struct KlattaraEngine KlattaraEngine;
 
 typedef int (KLATTARA_CALL *KlattaraAudioCallback)(void *user, const int16_t *samples, int count);
 
-/* The library version, such as "1.0.0". */
+/* The library version, such as "1.9.7". */
 const char *KLATTARA_CALL klattara_version(void);
 
 /* Creates an engine at sample_rate Hz (8000 to 96000; 22050 recommended).

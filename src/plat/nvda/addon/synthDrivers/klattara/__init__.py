@@ -130,12 +130,12 @@ VOICE_DEFAULTS = (
 # Each slider spreads evenly over a range of whole-number parameters, as
 # DECtalk's do, through NVDA's _percentToParam. The defaults fall wherever
 # the normal values land rather than at 50.
-# Rate: hundredths of normal speed. 29 is about 50 words per minute, 100
-# normal (about 190), 500 about 980.
+# Rate: hundredths of normal speed. By the engine's measured table, below, 29
+# is about 46 words per minute, 100 normal (190) and 500 about 1094.
 MIN_RATE, NORMAL_RATE, MAX_RATE = 29, 100, 500
 # Precise rate in words per minute, as Reloq-C does it and as the engine's
 # own [:speed] command does it. The rate is NOT words per minute divided by
-# 190: the engine's speech.rs measures it at eleven points and interpolates
+# 190: the engine's speech.rs measures it at thirteen points and interpolates
 # between them, so 380 is 1.87 and 95 is 0.54, not 2.0 and 0.5. The slowest
 # is 30 words per minute and the fastest 1920, the engine's slowest and
 # fastest rates (0.2032 and 8.5276, measured). Below 30 and above 1920 it
