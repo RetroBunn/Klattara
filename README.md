@@ -29,9 +29,9 @@ It ships as an add-on for the NVDA screen reader, as a Windows library (klattara
 
 ## Installing the NVDA add-on
 
-The add-on needs NVDA 2025.1 or later, on Windows 10 or later. It works in both 32-bit NVDA, as NVDA was before 2026, and 64-bit NVDA.
+The add-on needs NVDA 2019.3 or later, and runs on any Windows that NVDA runs on, back to Windows 7 with NVDA 2023.3 and earlier. It works in both 32-bit NVDA, as NVDA was before 2026, and 64-bit NVDA.
 
-1. Download klattara-1.9.5.nvda-addon.
+1. Download klattara-1.9.6.nvda-addon.
 2. Open the file while NVDA is running, and confirm that you want to install it.
 3. Restart NVDA when it asks.
 4. Press NVDA+Control+S to open the synthesizer list, choose Klattara, and press Enter.
@@ -84,7 +84,7 @@ Text goes straight to the engine, so phoneme input, voice commands and singing w
 
 ## Using the library from other programs
 
-klattara.dll is a Windows library, in 64-bit and 32-bit versions, for Windows 10 or later. It needs nothing else installed: Microsoft's C runtime is built in. Its interface is declared in src/plat/windows/klattara.h. Every function catches internal errors and returns an error code instead of crashing the program that calls it. An engine may be used from any thread, but from only one thread at a time. Text can be any length: very long text is read in pieces, so memory stays small and speech starts at once.
+klattara.dll is a Windows library, in 64-bit and 32-bit versions. The 64-bit version needs Windows 10 or later, and the 32-bit version, as the NVDA add-on carries it, Windows 7 or later. It needs nothing else installed: Microsoft's C runtime is built in. Its interface is declared in src/plat/windows/klattara.h. Every function catches internal errors and returns an error code instead of crashing the program that calls it. An engine may be used from any thread, but from only one thread at a time. Text can be any length: very long text is read in pieces, so memory stays small and speech starts at once.
 
 On 32-bit Windows, the functions and the audio callback use the C calling convention (cdecl). The header says so for C and C++ programs; programs in other languages need to declare it themselves.
 
@@ -259,21 +259,25 @@ You need Rust 1.99 or later; the code uses the 2024 edition. To build the engine
 
     cargo build --release
 
-The DLL is written to target/release/klattara.dll. For the 32-bit version, add Rust's 32-bit target once, and build for it:
+The DLL is written to target/release/klattara.dll. It needs Windows 10 or later, as everything built with Rust's ordinary Windows targets does.
 
-    rustup target add i686-pc-windows-msvc
-    cargo build --release -p klattara-windows --target i686-pc-windows-msvc
+The 32-bit version is built for Windows 7 and later, since 32-bit NVDA ran on Windows 7 until 2023.3. Rust's Windows 7 target has no ready-built standard library, so the nightly compiler builds one from its source. Install it once, then build:
 
-That DLL is written to target/i686-pc-windows-msvc/release/klattara.dll.
+    rustup toolchain install nightly --component rust-src
+    cargo +nightly build --release -p klattara-windows --target i686-win7-windows-msvc -Z build-std
 
-To build the NVDA add-on, you also need the 32-bit target above, and both 64-bit and 32-bit Python with the py launcher. The build runs the driver's tests against NVDA's own source code, so clone NVDA into the project folder first:
+That DLL is written to target/i686-win7-windows-msvc/release/klattara.dll. The ordinary 32-bit target, i686-pc-windows-msvc, builds with the stable compiler, but its DLL needs Windows 10.
 
-    git clone --depth 1 https://github.com/nvaccess/nvda nvda
+To build the NVDA add-on, you also need the nightly compiler above, and Python with the py launcher: 64-bit Python, and 32-bit Python 3.7 and 3.11. The add-on runs on NVDA 2019.3 and later, and the build tests the driver on NVDA's own source code for each kind of NVDA it supports, each on the Python that NVDA runs on. So clone NVDA into the project folder first, its master branch and four releases:
+
+    git clone --depth 1 https://github.com/nvaccess/nvda nvda-master
+    git clone --depth 1 --branch release-2025.1 https://github.com/nvaccess/nvda nvda-release-2025.1
+    git clone --depth 1 --branch release-2024.4 https://github.com/nvaccess/nvda nvda-release-2024.4
+    git clone --depth 1 --branch release-2023.3 https://github.com/nvaccess/nvda nvda-release-2023.3
+    git clone --depth 1 --branch release-2019.3 https://github.com/nvaccess/nvda nvda-release-2019.3
     python src/plat/nvda/build.py
 
-That builds both DLLs, tests the driver on each, and writes dist/klattara-1.9.5.nvda-addon, which carries both. The version in its name comes from src/plat/nvda/addon/manifest.ini. KlattPad needs nothing more than `cargo build --release`, which writes target/release/klattpad.exe. To test the 32-bit DLL on the code of 32-bit NVDA rather than current NVDA, also clone its last release; the tests use it if it's there:
-
-    git clone --depth 1 --branch release-2025.1 https://github.com/nvaccess/nvda nvda-release-2025.1
+That builds both DLLs, tests the 64-bit one on NVDA's master branch with 64-bit Python and the 32-bit one on each release, 2019.3 and 2023.3 with Python 3.7 and 2024.4 and 2025.1 with Python 3.11, and writes dist/klattara-1.9.6.nvda-addon, which carries both. The version in its name comes from src/plat/nvda/addon/manifest.ini. If a clone or a Python is missing, the build says what to get before it builds anything. KlattPad needs nothing more than `cargo build --release`, which writes target/release/klattpad.exe.
 
 To correct a word's pronunciation, or add a word, edit src/data/extra_words.dict and rebuild. The notes at the top of that file explain the format.
 
@@ -285,7 +289,7 @@ To try the voice without NVDA, the say example writes a WAV file and prints the 
 
 ## Testing
 
-Run the unit tests with `cargo test --release`. They check the signal processing, durations, text reading and the C interface. Add `--target i686-pc-windows-msvc` to run them in 32-bit.
+Run the unit tests with `cargo test --release`. They check the signal processing, durations, text reading and the C interface. Add `--target i686-pc-windows-msvc` to run them in 32-bit, or run them as the add-on's 32-bit DLL is built, for Windows 7, with `cargo +nightly test --release --target i686-win7-windows-msvc -Z build-std`.
 
 src/plat/klattpad/test_klattpad.py tests KlattPad itself: the real program, through its real window, on a hidden desktop so that it doesn't take the focus. Playing is tested at volume 0, so it makes no sound. Its first lines say how to run it.
 

@@ -13,10 +13,11 @@ on its own. For each voice, Steve, Brittany, Gary, David and Taylor:
     not the same: flutter goes off without breaking anything.
  4. Switching to the other model of the vocal tract changes the speech.
 
-Build the library with cargo build --release first. On Windows this loads
-target/release/klattara.dll, or with 32-bit Python the one in
-target/i686-pc-windows-msvc/release; elsewhere, libklattara.so or
-libklattara.dylib in target/release.
+Build the library first, as src/plat/nvda/build.py does. On Windows this
+loads target/release/klattara.dll, or with 32-bit Python the add-on's
+32-bit DLL, built for Windows 7, in target/i686-win7-windows-msvc/release;
+elsewhere, libklattara.so or libklattara.dylib in target/release, from
+cargo build --release.
 """
 import ast
 import ctypes
@@ -26,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "src" / "plat" / "nvda" / "addon" / "synthDrivers" / "klattara" / "__init__.py"
 if sys.platform == "win32":
-    BUILD = "release" if ctypes.sizeof(ctypes.c_void_p) == 8 else "i686-pc-windows-msvc/release"
+    BUILD = "release" if ctypes.sizeof(ctypes.c_void_p) == 8 else "i686-win7-windows-msvc/release"
     LIB = ROOT / "target" / BUILD / "klattara.dll"
 else:
     LIB = ROOT / "target" / "release" / ("libklattara.dylib" if sys.platform == "darwin" else "libklattara.so")

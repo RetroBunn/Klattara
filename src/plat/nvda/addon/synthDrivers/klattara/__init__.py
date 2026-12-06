@@ -9,7 +9,8 @@
 # skipped, and synthesis in progress stops at its next audio chunk.
 #
 # Written against NVDA's own source: synthDriverHandler, nvwave,
-# speech.commands and autoSettingsUtils.
+# speech.commands and autoSettingsUtils. It runs on NVDA 2019.3 and later,
+# which ran on Python 3.7 until 2024.1, so it uses nothing newer.
 
 import ctypes
 import os
@@ -18,6 +19,7 @@ import threading
 from collections import OrderedDict
 
 import addonHandler
+import buildVersion
 import config
 import nvwave
 import synthDriverHandler
@@ -35,6 +37,23 @@ from speech.commands import (
 from synthDriverHandler import VoiceInfo, synthDoneSpeaking, synthIndexReached
 
 addonHandler.initTranslation()
+
+# This NVDA's year and release, such as (2025, 1). A few of the interfaces the
+# driver uses changed between 2019.3 and now, and this says which to use.
+NVDA_VERSION = (buildVersion.version_year, buildVersion.version_major)
+# From 2023.2 NVDA's player takes audio where it lies, given its size, so the
+# DLL's buffer is passed as it is. Before, the player took only bytes.
+FEED_TAKES_SIZE = NVDA_VERSION >= (2023, 2)
+
+
+def _outputDevice():
+	"""The audio device NVDA speaks through. 2025.1 moved the setting from
+	speech to audio, as a device ID rather than a name, and each version's
+	player takes what that version keeps."""
+	if NVDA_VERSION >= (2025, 1):
+		return config.conf["audio"]["outputDevice"]
+	return config.conf["speech"]["outputDevice"]
+
 
 # NVDA is 32-bit before 2026 and 64-bit from then on, so the add-on carries a
 # DLL for each and loads the one that matches the running NVDA.
@@ -590,7 +609,7 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 			channels=1,
 			samplesPerSec=self._sampleRate,
 			bitsPerSample=BYTES_PER_SAMPLE * 8,
-			outputDevice=config.conf["audio"]["outputDevice"],
+			outputDevice=_outputDevice(),
 		)
 		# NVDA's player trims leading silence off every utterance, and it
 		# re-arms after each one, so every short announcement in the settings
@@ -599,8 +618,10 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 		# to the rate and voice announcements, while 22050 Hz stays clean.
 		# Klattara's audio starts within about 2 ms, so there is no silence
 		# to trim, and turning it off leaves the beginning of every
-		# utterance whole.
-		player.enableTrimmingLeadingSilence(False)
+		# utterance whole. The player trims from 2025.1; before, it has
+		# nothing to turn off.
+		if hasattr(player, "enableTrimmingLeadingSilence"):
+			player.enableTrimmingLeadingSilence(False)
 		oldEngine, oldPlayer = self._engine, self._player
 		self._engine, self._engineRate, self._player = engine, self._sampleRate, player
 		if oldPlayer is not None:
@@ -962,11 +983,13 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 				elif kind == "index":
 					# Reported when the audio before it has played: an empty
 					# chunk carries the callback, as in NVDA's SAPI 5 driver.
-					self._player.feed(
-						None,
-						size=0,
-						onDone=lambda index=payload: synthIndexReached.notify(synth=self, index=index),
-					)
+					# Before 2023.2 the chunk is empty bytes, as NVDA's own
+					# eSpeak driver fed then.
+					onDone = lambda index=payload: synthIndexReached.notify(synth=self, index=index)
+					if FEED_TAKES_SIZE:
+						self._player.feed(None, size=0, onDone=onDone)
+					else:
+						self._player.feed(b"", onDone=onDone)
 				elif kind == "break":
 					samples = self._sampleRate * payload // 1000
 					self._player.feed(bytes(samples * BYTES_PER_SAMPLE))
@@ -1037,8 +1060,13 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 			return 1
 		try:
 			# feed copies the audio before returning, so the DLL's buffer can
-			# be passed directly, as NVDA's OneCore driver does.
-			self._player.feed(ctypes.cast(samples, ctypes.c_void_p), size=count * BYTES_PER_SAMPLE)
+			# be passed directly, as NVDA's OneCore driver does. Before 2023.2
+			# the player takes only bytes, so the audio is copied out first,
+			# as NVDA's own eSpeak driver did then.
+			if FEED_TAKES_SIZE:
+				self._player.feed(ctypes.cast(samples, ctypes.c_void_p), size=count * BYTES_PER_SAMPLE)
+			else:
+				self._player.feed(ctypes.string_at(samples, count * BYTES_PER_SAMPLE))
 		except Exception:
 			log.error("Klattara audio output", exc_info=True)
 			return 1

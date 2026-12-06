@@ -2,27 +2,36 @@
 own Python code.
 
 NVDA is 32-bit before 2026 and 64-bit from then on, so each DLL is tested on the
-NVDA that will load it: a 64-bit Python tests the 64-bit DLL on the clone of
-https://github.com/nvaccess/nvda in the nvda folder of the project, and a 32-bit
-Python tests the 32-bit DLL on NVDA 2025.1, in the nvda-release-2025.1 folder.
-If that folder isn't there, the 32-bit DLL is tested on the nvda folder instead.
+NVDA that will load it. Name a clone of https://github.com/nvaccess/nvda to test
+on, such as nvda-release-2019.3, cloned from its release tag. Without one, a
+64-bit Python tests the 64-bit DLL on the clone of NVDA's master branch in the
+nvda-master folder of the project, and a 32-bit Python tests the 32-bit DLL on
+NVDA 2025.1, in the nvda-release-2025.1 folder, or on nvda-master if that isn't
+there. src/plat/nvda/build.py runs every version the add-on supports.
+
+The add-on runs on NVDA 2019.3 and later. Run each version on the Python it
+runs on, so the driver is tested on that Python too: 32-bit Python 3.7 up to
+2023.3, 32-bit Python 3.11 for 2024.1 to 2025.3, and 64-bit Python from 2026.1.
 
 The driver runs on NVDA's real synthDriverHandler, driverHandler,
 autoSettingsUtils, speech.commands, extensionPoints and baseObject. Only what
 needs a running NVDA is stood in for: the log, the configuration store,
 translations, the settings ring and voice dictionaries, and the audio player,
-which needs NVDA's compiled helper library. The stand-in player has the real
-one's signature, checked against NVDA's nvwave.py, and records what it is given.
+which needs NVDA's compiled helper library. The stand-in player takes what that
+version's player takes, checked against its nvwave.py, and records what it is
+given.
 
 Usage, from the project folder, after building the DLLs:
     py -3-64 src/plat/nvda/test_driver.py
-    py -3-32 src/plat/nvda/test_driver.py
+    py -3.11-32 src/plat/nvda/test_driver.py nvda-release-2025.1
+    py -3.7-32 src/plat/nvda/test_driver.py nvda-release-2019.3
 """
 
 import ast
 import builtins
 import ctypes
 import importlib.util
+import re
 import sys
 import threading
 import time
@@ -31,17 +40,37 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "src" / "plat" / "nvda" / "addon" / "synthDrivers" / "klattara" / "__init__.py"
-NVDA_SOURCE = ROOT / "nvda" / "source"
+NVDA_SOURCE = ROOT / "nvda-master" / "source"
 if ctypes.sizeof(ctypes.c_void_p) == 8:
     ARCHITECTURE = "x64"
     DLL = ROOT / "target" / "release" / "klattara.dll"
 else:
     ARCHITECTURE = "x86"
-    DLL = ROOT / "target" / "i686-pc-windows-msvc" / "release" / "klattara.dll"
+    # Built for Windows 7, which NVDA ran on until 2023.3.
+    DLL = ROOT / "target" / "i686-win7-windows-msvc" / "release" / "klattara.dll"
     if (ROOT / "nvda-release-2025.1" / "source").is_dir():
         NVDA_SOURCE = ROOT / "nvda-release-2025.1" / "source"
-    else:
+    elif len(sys.argv) < 2:
         print("warning: no nvda-release-2025.1 folder, so the 32-bit DLL is tested on current NVDA, not on 32-bit NVDA's code")
+if len(sys.argv) > 1:
+    NVDA_SOURCE = (ROOT / sys.argv[1]).resolve() / "source"
+
+
+def nvda_version(source):
+    """The year and release of the NVDA in this source, such as (2025, 1)."""
+    text = (source / "buildVersion.py").read_text(encoding="utf-8")
+    return tuple(int(re.search(rf"^version_{part}\s*=\s*(\d+)", text, re.M).group(1)) for part in ("year", "major"))
+
+
+NVDA_VERSION = nvda_version(NVDA_SOURCE)
+# What changed in the NVDA interfaces the driver uses: from 2023.2 the player
+# takes audio with its size, and from 2025.1 the output device is in the audio
+# settings and the player trims leading silence.
+FEED_TAKES_SIZE = NVDA_VERSION >= (2023, 2)
+DEVICE_IN_AUDIO = NVDA_VERSION >= (2025, 1)
+TRIMS_SILENCE = NVDA_VERSION >= (2025, 1)
+# The Python each NVDA runs on.
+NVDA_PYTHON = (3, 7) if NVDA_VERSION < (2024, 1) else (3, 11) if NVDA_VERSION < (2026, 1) else (3, 13)
 
 events = []
 lock = threading.Lock()
@@ -94,25 +123,40 @@ class SettingsRing:
 
 
 class WavePlayer:
-    """Stands in for nvwave.WavePlayer, with the same signature."""
+    """Stands in for nvwave.WavePlayer, and takes what this NVDA's player takes."""
 
     def __init__(self, channels, samplesPerSec, bitsPerSample, outputDevice="default", wantDucking=True, purpose=None):
         assert (channels, bitsPerSample) == (1, 16)
         assert samplesPerSec in EXPECTED_SAMPLE_RATES
-        assert outputDevice == config.conf["audio"]["outputDevice"]
+        section = "audio" if DEVICE_IN_AUDIO else "speech"
+        assert outputDevice == config.conf[section]["outputDevice"], f"the player is opened on this NVDA's {section} device: {outputDevice!r}"
         record("playerRate", samplesPerSec)
 
-    def feed(self, data, size=None, onDone=None):
-        record("audio", size if size is not None else len(data))
-        if onDone:
-            onDone()
+    if FEED_TAKES_SIZE:
+
+        def feed(self, data, size=None, onDone=None):
+            record("audio", size if size is not None else len(data))
+            if onDone:
+                onDone()
+
+    else:
+
+        def feed(self, data, onDone=None):
+            # Before 2023.2 the player puts data straight into a wave header,
+            # which takes only bytes.
+            assert isinstance(data, bytes), f"before 2023.2 the player takes only bytes: {data!r}"
+            record("audio", len(data))
+            if onDone:
+                onDone()
 
     def idle(self):
         pass
 
-    def enableTrimmingLeadingSilence(self, enable):
-        self.trimming = enable
-        record("trimming", enable)
+    if TRIMS_SILENCE:
+
+        def enableTrimmingLeadingSilence(self, enable):
+            self.trimming = enable
+            record("trimming", enable)
 
     def stop(self):
         record("stop")
@@ -154,6 +198,17 @@ def validate(spec, value):
     return value
 
 
+class ConfigManager(dict):
+    """Stands in for config.conf. From 2027.2 a driver saves its settings back
+    to the profiles it loaded them from, which it finds through rootSection;
+    here there is one profile, so that is the whole configuration."""
+
+    def __init__(self, sections):
+        super().__init__(sections)
+        self.profiles = [{}]
+        self.rootSection = self
+
+
 class ValidatingSection(dict):
     """Stands in for the synth's section of NVDA's configuration, and refuses a
     value its setting's spec does not allow, as NVDA does. A refused value
@@ -185,11 +240,13 @@ def load_nvda():
     global config
     config = module(
         "config",
-        conf={
+        # Each place NVDA has kept the output device, with its own value, so
+        # the stand-in player can tell which one the driver gave it.
+        conf=ConfigManager({
             "audio": {"outputDevice": "default"},
-            "speech": {},
+            "speech": {"outputDevice": "Speakers"},
             "debugLog": {"garbageHandler": False, "synthDriver": False},
-        },
+        }),
         pre_configSave=extensionPoints.Action(),
         post_configProfileSwitch=extensionPoints.Action(),
     )
@@ -215,6 +272,8 @@ def load_driver():
     driver = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(driver)
     check(Path(driver.DLL_PATH).parent.name == ARCHITECTURE, f"this NVDA loads the {ARCHITECTURE} DLL")
+    check(driver.NVDA_VERSION == NVDA_VERSION, f"the driver reads this NVDA's version: {driver.NVDA_VERSION}")
+    check(driver.FEED_TAKES_SIZE == FEED_TAKES_SIZE, f"the driver feeds the player as {NVDA_VERSION[0]}.{NVDA_VERSION[1]} takes it")
     driver.DLL_PATH = str(DLL)
     return driver
 
@@ -223,14 +282,36 @@ def check_stand_ins_match_nvda():
     """The stand-in player proves nothing unless the real one offers the same,
     so compare it with this NVDA's own code, and the output device setting too."""
     tree = ast.parse((NVDA_SOURCE / "nvwave.py").read_text(encoding="utf-8"))
-    player = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "WavePlayer")
-    methods = {node.name: [arg.arg for arg in node.args.args] for node in player.body if isinstance(node, ast.FunctionDef)}
-    expected = ["self", "channels", "samplesPerSec", "bitsPerSample", "outputDevice"]
-    check(methods["__init__"][:5] == expected, f"NVDA's player opens as the driver expects: {methods['__init__']}")
-    check(methods["feed"][:4] == ["self", "data", "size", "onDone"], f"NVDA's player is fed as the driver expects: {methods['feed']}")
-    check({"idle", "stop", "pause", "close", "enableTrimmingLeadingSilence"} <= methods.keys(), "NVDA's player has the other methods the driver calls")
+    # One player in most versions. From 2023.2 to 2024.4 there are two, the
+    # winmm one and the WASAPI one, and NVDA uses either: both must fit.
+    players = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef) and node.name in ("WavePlayer", "WinmmWavePlayer", "WasapiWavePlayer")
+    ]
+    check(players, f"NVDA's player is found: {[player.name for player in players]}")
+    feed = ["self", "data", "size", "onDone"] if FEED_TAKES_SIZE else ["self", "data", "onDone"]
+    others = {"idle", "stop", "pause", "close"}
+    for player in players:
+        methods = {node.name: [arg.arg for arg in node.args.args] for node in player.body if isinstance(node, ast.FunctionDef)}
+        expected = ["self", "channels", "samplesPerSec", "bitsPerSample", "outputDevice"]
+        check(methods["__init__"][:5] == expected, f"{player.name} opens as the driver expects: {methods['__init__']}")
+        check(methods["feed"][: len(feed)] == feed, f"{player.name} is fed as the stand-in is: {methods['feed']}")
+        check(others <= methods.keys(), f"{player.name} has the other methods the driver calls")
+        check(
+            ("enableTrimmingLeadingSilence" in methods) == TRIMS_SILENCE,
+            f"{player.name} {'trims' if TRIMS_SILENCE else 'does not trim'} leading silence, as the stand-in",
+        )
     config_spec = (NVDA_SOURCE / "config" / "configSpec.py").read_text(encoding="utf-8")
-    check("[audio]\n\toutputDevice" in config_spec, "NVDA keeps the output device in its audio settings")
+    section = "audio" if DEVICE_IN_AUDIO else "speech"
+    sections, current = [], None
+    for line in config_spec.splitlines():
+        heading = re.match(r"\[(\w+)\]\s*$", line)
+        if heading:
+            current = heading.group(1)
+        elif re.match(r"\toutputDevice\b", line):
+            sections.append(current)
+    check(sections == [section], f"NVDA keeps the output device in its {section} settings: {sections}")
     # The pitch slider moves with the voice only if NVDA looks at the settings again
     # after a change of voice, in the dialog and in the settings ring.
     dialogs = (NVDA_SOURCE / "gui" / "settingsDialogs.py").read_text(encoding="utf-8")
@@ -283,9 +364,17 @@ def check(condition, message):
 
 
 def main():
-    # NVDA 2025.1 runs on Python 3.11, whichever Python runs these tests.
-    ast.parse(DRIVER.read_text(encoding="utf-8"), feature_version=(3, 11))
-    print("ok: the driver's syntax suits Python 3.11")
+    print(f"Testing the {ARCHITECTURE} DLL on NVDA {NVDA_VERSION[0]}.{NVDA_VERSION[1]}, in {NVDA_SOURCE.parent.name}, with Python {sys.version.split()[0]}")
+    if sys.version_info[:2] != NVDA_PYTHON:
+        print(f"warning: NVDA {NVDA_VERSION[0]}.{NVDA_VERSION[1]} runs on Python {NVDA_PYTHON[0]}.{NVDA_PYTHON[1]}, not this one")
+    # NVDA 2019.3 to 2023.3 run on Python 3.7, whichever Python runs these
+    # tests. Python 3.7 itself has no feature_version: there, the parse is
+    # the check.
+    if sys.version_info >= (3, 8):
+        ast.parse(DRIVER.read_text(encoding="utf-8"), feature_version=(3, 7))
+    else:
+        ast.parse(DRIVER.read_text(encoding="utf-8"))
+    print("ok: the driver's syntax suits Python 3.7")
     check_stand_ins_match_nvda()
     synthDriverHandler, commands = load_nvda()
     # NVDA's extension points hold handlers weakly; these are module functions.
@@ -401,6 +490,9 @@ def main():
 
     synth = SynthDriver()
     # What NVDA does on loading a synth for the first time: save the defaults.
+    # From 2027.2 its initSettings first records the profiles the settings
+    # belong to, and saving goes back to them.
+    synth._settingsProfiles = config.conf.profiles
     config.conf["speech"][synth.name] = ValidatingSection(synth.supportedSettings)
     synth.saveSettings()
     synthDriverHandler._curSynth = synth
@@ -416,10 +508,11 @@ def main():
         check(order == [("index", 1), ("index", 2), ("done", None)], f"index marks arrive in order: {order}")
         normal = audio_bytes()
         check(normal > 22050, f"audio was played ({normal} bytes)")
-        check(
-            synth._player.trimming is False,
-            "leading-silence trimming is off, so no utterance loses its beginning",
-        )
+        if TRIMS_SILENCE:
+            check(
+                synth._player.trimming is False,
+                "leading-silence trimming is off, so no utterance loses its beginning",
+            )
 
         # A faster rate gives less audio for the same text.
         synth.rate = 50
